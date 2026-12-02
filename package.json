@@ -1,0 +1,19 @@
+{
+  "name": "autoflow-crm-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AutoFlow CRM — одностраничный трекер заказ-нарядов автосервиса",
+  "scripts": {
+    "start": "npx serve -s . -l $PORT"
+  },
+  "keywords": [
+    "crm",
+    "autoservice",
+    "kanban",
+    "localstorage",
+    "single-page"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}

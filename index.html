@@ -1,0 +1,1805 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1E293B">
+<meta name="description" content="AutoFlow CRM — локальный трекер заказ-нарядов автосервиса: канбан, таблица, сроки, стоимость работ и запчастей.">
+<title>AutoFlow CRM — трекер заказ-нарядов</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10' fill='%231E293B'/%3E%3Ccircle cx='24' cy='24' r='13' fill='%23F97316'/%3E%3Cpath d='M18 24.5l4 4 8-8.5' stroke='%23fff' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          canvas: '#F1F5F9',
+          ink: '#1E293B',
+          accent: '#F97316'
+        },
+        fontFamily: {
+          sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif']
+        }
+      }
+    }
+  };
+</script>
+<style>
+  :root{
+    --canvas:#F1F5F9;
+    --ink:#1E293B;
+    --ink-2:#0F172A;
+    --accent:#F97316;
+    --accent-2:#EA6A0B;
+    --line:#E2E8F0;
+    --intake:#3B82F6;
+    --work:#F59E0B;
+    --done:#10B981;
+    --late:#EF4444;
+  }
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:
+      radial-gradient(900px 320px at 50% -90px, #FFFFFF 0%, rgba(255,255,255,0) 70%),
+      var(--canvas);
+    color:var(--ink);
+    font-family:'Inter',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+    font-feature-settings:'cv02','cv03','cv04','cv11';
+    -webkit-font-smoothing:antialiased;
+  }
+  body.modal-open{overflow:hidden}
+  ::selection{background:rgba(249,115,22,.22)}
+  .num{font-variant-numeric:tabular-nums;font-feature-settings:'tnum' 1}
+  *{scrollbar-width:thin;scrollbar-color:#CBD5E1 transparent}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:99px;border:3px solid transparent;background-clip:content-box}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  /* Header */
+  .site-header{
+    position:sticky;top:0;z-index:40;color:#fff;
+    background:linear-gradient(180deg,#1E293B 0%,#182234 100%);
+    box-shadow:0 12px 30px -20px rgba(15,23,42,.95);
+  }
+  .site-header::before{
+    content:'';position:absolute;left:0;right:0;top:0;height:3px;
+    background:linear-gradient(90deg,var(--accent) 0%,#FB923C 26%,rgba(249,115,22,0) 70%);
+  }
+  .site-header::after{
+    content:'';position:absolute;inset:0;pointer-events:none;
+    background-image:linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),
+                     linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px);
+    background-size:24px 24px;
+    -webkit-mask-image:linear-gradient(90deg,#000 0%,transparent 62%);
+    mask-image:linear-gradient(90deg,#000 0%,transparent 62%);
+  }
+  .logo-mark{filter:drop-shadow(0 3px 8px rgba(249,115,22,.35))}
+
+  /* Buttons */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:.4rem;
+    height:2.5rem;padding:0 .85rem;border:1px solid transparent;border-radius:.7rem;
+    font-family:inherit;font-size:.8125rem;font-weight:600;line-height:1;white-space:nowrap;
+    cursor:pointer;text-decoration:none;
+    transition:background .15s,border-color .15s,color .15s,transform .15s,box-shadow .15s;
+  }
+  .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .btn svg{width:16px;height:16px;flex:none}
+  .btn-primary{background:var(--accent);color:#fff;box-shadow:0 1px 2px rgba(15,23,42,.08),0 10px 20px -12px rgba(249,115,22,.85)}
+  .btn-primary:hover{background:var(--accent-2);transform:translateY(-1px)}
+  .btn-primary:active{transform:translateY(0)}
+  .btn-ghost{background:#fff;border-color:var(--line);color:#334155}
+  .btn-ghost:hover{background:#F8FAFC;border-color:#CBD5E1}
+  .btn-dark{background:var(--ink);color:#fff}
+  .btn-dark:hover{background:var(--ink-2)}
+  .btn-danger{background:#fff;border-color:#FECACA;color:#DC2626}
+  .btn-danger:hover{background:#FEF2F2}
+  .btn-header{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.16);color:#E2E8F0;backdrop-filter:blur(4px)}
+  .btn-header:hover{background:rgba(255,255,255,.13);color:#fff}
+  .btn-icon{width:2.5rem;padding:0}
+
+  /* View switch */
+  .seg{display:inline-flex;gap:2px;padding:3px;background:#F1F5F9;border:1px solid var(--line);border-radius:.75rem}
+  .seg button{
+    display:inline-flex;align-items:center;gap:.35rem;height:2rem;padding:0 .65rem;
+    border:0;border-radius:.55rem;background:transparent;font-family:inherit;font-size:.78rem;
+    font-weight:600;color:#64748B;cursor:pointer;white-space:nowrap;transition:.15s;
+  }
+  .seg button:hover{color:var(--ink);background:rgba(255,255,255,.75)}
+  .seg button[aria-pressed="true"],.seg button[aria-pressed="true"]:hover{background:var(--ink);color:#fff;box-shadow:0 1px 2px rgba(15,23,42,.2)}
+  .seg svg{width:15px;height:15px}
+
+  /* Search */
+  .search{position:relative}
+  .search input{
+    width:100%;height:2.5rem;border:1px solid var(--line);border-radius:.7rem;background:#F8FAFC;
+    padding:0 2.2rem 0 2.3rem;font-family:inherit;font-size:.83rem;color:var(--ink);outline:none;transition:.15s;
+  }
+  .search input::placeholder{color:#94A3B8}
+  .search input:focus{background:#fff;border-color:var(--accent);box-shadow:0 0 0 3px rgba(249,115,22,.13)}
+  .search input::-webkit-search-cancel-button,.search input::-webkit-search-decoration{-webkit-appearance:none;appearance:none}
+  .search > svg{position:absolute;left:.7rem;top:50%;width:16px;height:16px;transform:translateY(-50%);color:#94A3B8;pointer-events:none}
+  .search-clear{
+    position:absolute;right:.45rem;top:50%;transform:translateY(-50%);
+    width:1.4rem;height:1.4rem;border-radius:99px;border:0;background:#E2E8F0;color:#64748B;
+    display:none;place-items:center;cursor:pointer;font-size:14px;line-height:1;padding:0;
+  }
+  .search.has-value .search-clear{display:grid}
+  .search-clear:hover{background:#CBD5E1;color:var(--ink)}
+
+  /* Filter chips */
+  .chip{
+    display:inline-flex;align-items:center;gap:.35rem;height:2.5rem;padding:0 .7rem;
+    border:1px solid var(--line);border-radius:.7rem;background:#fff;font-family:inherit;
+    font-size:.78rem;font-weight:600;color:#475569;cursor:pointer;white-space:nowrap;transition:.15s;
+  }
+  .chip:hover{background:#F8FAFC;border-color:#CBD5E1}
+  .chip svg{width:14px;height:14px}
+  .chip-all[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+  .chip-late[aria-pressed="true"]{background:#FEF2F2;border-color:#FECACA;color:#DC2626}
+  .chip-count{
+    display:inline-grid;place-items:center;min-width:1.15rem;height:1.15rem;padding:0 .25rem;
+    border-radius:.35rem;background:#F1F5F9;color:#64748B;font-size:.65rem;font-weight:700;font-variant-numeric:tabular-nums;
+  }
+  .chip-all[aria-pressed="true"] .chip-count{background:rgba(255,255,255,.16);color:#fff}
+  .chip-late[aria-pressed="true"] .chip-count{background:#FEE2E2;color:#B91C1C}
+
+  /* Select */
+  .select{
+    height:2.5rem;max-width:100%;border:1px solid var(--line);border-radius:.7rem;background-color:#fff;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right .6rem center;background-size:14px;
+    padding:0 2rem 0 .75rem;font-family:inherit;font-size:.78rem;font-weight:600;color:#334155;
+    appearance:none;cursor:pointer;outline:none;transition:.15s;
+  }
+  .select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(249,115,22,.13)}
+
+  /* KPI */
+  .kpi{
+    position:relative;overflow:hidden;background:#fff;border:1px solid rgba(226,232,240,.9);
+    border-radius:1rem;padding:.75rem;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:.2s;
+  }
+  .kpi:hover{box-shadow:0 10px 24px -18px rgba(15,23,42,.5)}
+  .kpi-label{font-size:10px;line-height:1.2;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#64748B}
+  .kpi-num{margin:.5rem 0 0;font-size:22px;line-height:1;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+  .kpi-sub{margin:.4rem 0 0;font-size:10.5px;line-height:1.35;color:#94A3B8}
+  .kpi-icon{width:28px;height:28px;border-radius:.5rem;background:var(--ib,#F1F5F9);color:var(--ic,#64748B);display:grid;place-items:center;flex:none}
+  .kpi-icon svg{width:16px;height:16px}
+  .kpi-late{border-color:#FECACA;background:linear-gradient(180deg,#FFF5F5 0%,#FFFFFF 62%)}
+  .kpi-late .kpi-num{color:#DC2626}
+  .kpi-late .kpi-label{color:#B91C1C}
+  @media(min-width:640px){
+    .kpi{padding:1rem;border-radius:1.1rem}
+    .kpi-label{font-size:11px}
+    .kpi-num{font-size:30px}
+    .kpi-sub{font-size:11px}
+    .kpi-icon{width:32px;height:32px}
+    .kpi-icon svg{width:18px;height:18px}
+  }
+
+  /* Board */
+  .col{
+    display:flex;flex-direction:column;min-height:11rem;padding:.5rem;
+    background:rgba(226,232,240,.42);border:1px solid rgba(203,213,225,.65);
+    border-radius:1rem;transition:background .18s,border-color .18s;
+  }
+  .col.is-over{background:rgba(249,115,22,.07);border-color:rgba(249,115,22,.45);border-style:dashed}
+  .col-head{display:flex;align-items:center;gap:.45rem;padding:.35rem .4rem .1rem}
+  .col-dot{width:.5rem;height:.5rem;border-radius:99px;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.7)}
+  .col-title{font-size:.66rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#475569;line-height:1.2}
+  .col-count{
+    margin-left:auto;min-width:1.3rem;height:1.3rem;padding:0 .35rem;display:inline-grid;place-items:center;
+    border-radius:.4rem;background:#fff;border:1px solid rgba(203,213,225,.8);
+    font-size:.68rem;font-weight:800;color:#64748B;font-variant-numeric:tabular-nums;
+  }
+  .col-sum{padding:0 .4rem .45rem;font-size:.66rem;font-weight:600;color:#94A3B8;font-variant-numeric:tabular-nums}
+  .col-body{display:flex;flex-direction:column;gap:.55rem;flex:1}
+  .col-empty{
+    margin-top:.15rem;border:1px dashed #CBD5E1;border-radius:.7rem;padding:1rem .5rem;
+    text-align:center;font-size:.7rem;color:#94A3B8;background:rgba(255,255,255,.4);
+  }
+
+  /* Order card */
+  .ocard{
+    position:relative;background:#fff;border:1px solid #E2E8F0;border-radius:.8rem;
+    padding:.65rem .65rem .55rem .9rem;box-shadow:0 1px 2px rgba(15,23,42,.045);
+    cursor:pointer;outline:none;transition:box-shadow .18s,border-color .18s,transform .18s;
+  }
+  .ocard::before{content:'';position:absolute;left:0;top:.7rem;bottom:.7rem;width:3px;border-radius:0 4px 4px 0;background:var(--sc,#94A3B8)}
+  .ocard:hover{border-color:#CBD5E1;box-shadow:0 10px 24px -14px rgba(15,23,42,.35);transform:translateY(-1px)}
+  .ocard:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--accent)}
+  .ocard.dragging{opacity:.4}
+  .ocard-top{display:flex;align-items:center;gap:.4rem}
+  .zn{font-size:.68rem;font-weight:800;letter-spacing:.03em;color:#64748B;font-variant-numeric:tabular-nums;flex:none}
+  .due{
+    display:inline-flex;align-items:center;gap:.22rem;margin-left:auto;padding:.1rem .35rem;
+    border:1px solid #E2E8F0;border-radius:.4rem;background:#F8FAFC;font-size:.64rem;font-weight:600;
+    color:#64748B;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.35;
+  }
+  .due svg{width:10px;height:10px;flex:none}
+  .due.late{background:#FEF2F2;border-color:#FECACA;color:#DC2626}
+  .car{margin:.35rem 0 0;font-size:.88rem;font-weight:700;line-height:1.25;letter-spacing:-.01em}
+  .car-meta{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;margin-top:.25rem}
+  .plate{
+    display:inline-flex;align-items:center;padding:.05rem .3rem;border:1px solid #E2E8F0;border-radius:.3rem;
+    background:#F1F5F9;font-size:.64rem;font-weight:700;letter-spacing:.04em;color:#334155;
+    font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.5;
+  }
+  .mileage{font-size:.63rem;color:#94A3B8;font-variant-numeric:tabular-nums}
+  .client{display:flex;align-items:center;gap:.25rem;margin-top:.3rem;font-size:.7rem;color:#64748B;min-width:0}
+  .client svg{width:12px;height:12px;flex:none;color:#94A3B8}
+  .client span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .work{
+    margin:.4rem 0 0;font-size:.73rem;line-height:1.4;color:#475569;min-height:2.05em;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  }
+  .ocard-foot{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.5rem;padding-top:.45rem;border-top:1px dashed #E8EEF5}
+  .mech{display:flex;align-items:center;gap:.3rem;font-size:.68rem;color:#64748B;min-width:0}
+  .mech span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ava{
+    width:1.25rem;height:1.25rem;border-radius:99px;flex:none;display:grid;place-items:center;
+    background:linear-gradient(135deg,#334155,#1E293B);color:#fff;font-size:.55rem;font-weight:700;letter-spacing:.02em;
+  }
+  .total{font-size:.88rem;font-weight:800;color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.02em}
+  .next-btn{
+    margin-top:.45rem;width:100%;height:1.8rem;display:inline-flex;align-items:center;justify-content:center;gap:.25rem;
+    border:1px solid #E2E8F0;border-radius:.5rem;background:#F8FAFC;color:#475569;font-family:inherit;
+    font-size:.68rem;font-weight:700;cursor:pointer;transition:.15s;
+  }
+  .next-btn:hover{background:var(--ink);border-color:var(--ink);color:#fff}
+  .next-btn svg{width:12px;height:12px}
+
+  /* Table */
+  .table-wrap{overflow-x:auto}
+  .data-table{width:100%;border-collapse:collapse;font-size:.8rem}
+  .data-table thead{background:#F8FAFC}
+  .th{
+    padding:.6rem .7rem;text-align:left;font-size:.6rem;font-weight:800;letter-spacing:.1em;
+    text-transform:uppercase;color:#64748B;white-space:nowrap;border-bottom:1px solid #E2E8F0;
+  }
+  .th.right{text-align:right}
+  .th-btn{
+    display:inline-flex;align-items:center;gap:.2rem;border:0;background:none;padding:0;
+    font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;border-radius:.25rem;
+  }
+  .th-btn:hover{color:var(--ink)}
+  .th-btn.sorted{color:var(--ink)}
+  .sort-ind{font-size:.7rem;color:#94A3B8;line-height:1}
+  .th-btn.sorted .sort-ind{color:var(--accent)}
+  .data-table tbody tr{border-bottom:1px solid #F1F5F9;cursor:pointer;transition:background .12s}
+  .data-table tbody tr:last-child{border-bottom:0}
+  .data-table tbody tr:hover{background:#F8FAFC}
+  .data-table td{padding:.55rem .7rem;vertical-align:middle}
+  .t-zn{font-size:.72rem;font-weight:800;color:#475569;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .t-zn-cell{display:flex;align-items:center;gap:.35rem;flex-wrap:nowrap}
+  .t-zn-cell .t-late-note{margin:0}
+  .t-model{font-size:.8rem;font-weight:700;color:var(--ink);line-height:1.3}
+  .t-client{font-size:.76rem;font-weight:500;color:#334155;line-height:1.3}
+  .t-phone{font-size:.65rem;color:#94A3B8;font-variant-numeric:tabular-nums;margin-top:.05rem;white-space:nowrap}
+  .t-works{font-size:.7rem;color:#64748B;max-width:15rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .t-date{font-size:.73rem;font-weight:600;color:#334155;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .t-date.late{color:#DC2626}
+  .t-late-note{font-size:.58rem;font-weight:800;color:#DC2626;text-transform:uppercase;letter-spacing:.05em;margin-top:.1rem}
+  .t-total{font-size:.8rem;font-weight:800;color:var(--ink-2);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+  .status-select{
+    appearance:none;border:1px solid;border-radius:99px;padding:.22rem 1.25rem .22rem .55rem;
+    font-family:inherit;font-size:.65rem;font-weight:700;line-height:1.4;cursor:pointer;outline:none;max-width:100%;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right .4rem center;background-size:10px;
+  }
+  .status-select:focus{box-shadow:0 0 0 3px rgba(249,115,22,.16)}
+
+  @media(max-width:1023px){.col-works{display:none}}
+  @media(max-width:767px){
+    .data-table{min-width:0}
+    .data-table thead{display:none}
+    .data-table tbody{display:block}
+    .data-table tr{display:grid;grid-template-columns:1fr 1fr;gap:.2rem .75rem;padding:.75rem .9rem;border-bottom:1px solid #F1F5F9}
+    .data-table td{display:block;padding:0;border:0}
+    .data-table td::before{
+      content:attr(data-label);display:block;font-size:9px;font-weight:800;letter-spacing:.08em;
+      text-transform:uppercase;color:#94A3B8;margin-bottom:1px;
+    }
+    .data-table td.col-number{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+    .data-table td.col-number .t-zn-cell{flex:1}
+    .data-table td.col-number::before{display:none}
+    .data-table td.col-car{grid-column:1/-1;margin-bottom:.35rem}
+    .data-table td.col-car::before{display:none}
+    .data-table td.col-works,.data-table td.col-mech{display:none}
+    .data-table td.col-status{grid-column:1/-1;margin-top:.45rem}
+    .data-table td.col-status::before{display:none}
+    .data-table td.col-status .status-select{width:100%}
+    .data-table td.col-sum .t-total{text-align:left}
+    .t-works{max-width:100%}
+  }
+
+  /* Modal */
+  .modal{position:fixed;inset:0;z-index:50;display:none}
+  .modal.is-open{display:block}
+  .modal-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(3px);animation:fade .18s ease-out}
+  .modal-scroll{position:relative;display:flex;min-height:100%;align-items:flex-end;justify-content:center;padding:0}
+  .modal-panel{
+    position:relative;display:flex;flex-direction:column;width:100%;max-height:93vh;background:#fff;
+    border-radius:1rem 1rem 0 0;box-shadow:0 30px 60px -20px rgba(15,23,42,.5);overflow:hidden;
+    animation:sheet .2s ease-out;
+  }
+  .modal-head{display:flex;align-items:flex-start;gap:1rem;padding:.9rem 1rem;border-bottom:1px solid var(--line)}
+  #orderForm{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
+  .modal-body{overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:1.15rem;flex:1 1 auto;min-height:0}
+  .modal-foot{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;padding:.75rem 1rem;border-top:1px solid var(--line);background:#F8FAFC}
+  .modal-close{
+    width:2rem;height:2rem;border-radius:.5rem;border:0;background:#F1F5F9;color:#64748B;
+    font-size:1.2rem;line-height:1;display:grid;place-items:center;cursor:pointer;flex:none;transition:.15s;
+  }
+  .modal-close:hover{background:#E2E8F0;color:var(--ink)}
+  .zn-chip{
+    display:inline-flex;align-items:center;height:1.35rem;padding:0 .4rem;border-radius:.35rem;
+    background:#FFF7ED;border:1px solid #FED7AA;color:#C2410C;font-size:.65rem;font-weight:800;
+    letter-spacing:.03em;font-variant-numeric:tabular-nums;
+  }
+  @media(min-width:640px){
+    .modal-scroll{align-items:center;padding:1.5rem}
+    .modal-panel{max-width:46rem;border-radius:1rem;max-height:90vh;animation:pop .18s ease-out}
+    .modal-head{padding:1.1rem 1.4rem}
+    .modal-body{padding:1.25rem 1.4rem}
+    .modal-foot{padding:.85rem 1.4rem}
+  }
+  @media(max-width:639px){
+    .modal-foot .foot-total{width:100%}
+    .modal-foot .foot-actions{width:100%;margin-left:0;justify-content:flex-end}
+  }
+  .foot-actions{margin-left:auto;display:flex;align-items:center;gap:.5rem}
+
+  /* Form */
+  .flabel{display:block;font-size:.68rem;font-weight:700;letter-spacing:.02em;color:#475569;min-width:0}
+  .flabel > .field,.flabel > .select,.flabel > input,.flabel > textarea,.flabel > select{margin-top:.3rem;display:block}
+  .req{color:var(--accent)}
+  .field{
+    width:100%;min-width:0;border:1px solid var(--line);border-radius:.6rem;background:#F8FAFC;
+    padding:.5rem .65rem;font-family:inherit;font-size:.82rem;font-weight:500;color:var(--ink);
+    outline:none;transition:.15s;line-height:1.4;
+  }
+  .field::placeholder{color:#A8B5C5;font-weight:400}
+  .field:focus{background:#fff;border-color:var(--accent);box-shadow:0 0 0 3px rgba(249,115,22,.13)}
+  .field[aria-invalid="true"]{border-color:var(--late);background:#FEF2F2}
+  textarea.field{resize:vertical;min-height:3.2rem}
+  .form-section{display:flex;flex-direction:column;gap:.6rem}
+  .form-title{display:flex;align-items:center;gap:.5rem;margin:0;font-size:.64rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#94A3B8}
+  .form-title::after{content:'';height:1px;flex:1;background:var(--line)}
+  .items{display:flex;flex-direction:column;gap:.45rem}
+  .item-row{
+    display:grid;grid-template-columns:1fr 1fr 2rem;gap:.45rem;padding:.55rem;
+    border:1px solid var(--line);border-radius:.65rem;background:#F8FAFC;
+  }
+  .item-row .item-name{grid-column:1/-1}
+  .item-del{
+    grid-column:3;grid-row:2;align-self:end;justify-self:end;width:2rem;height:2rem;
+    border:1px solid var(--line);border-radius:.5rem;background:#fff;color:#94A3B8;
+    font-size:1.1rem;line-height:1;display:grid;place-items:center;cursor:pointer;transition:.15s;
+  }
+  .item-del:hover{border-color:#FECACA;background:#FEF2F2;color:#DC2626}
+  @media(min-width:640px){
+    .item-row{grid-template-columns:1fr 6.2rem 6.2rem 2rem;align-items:end;gap:.5rem}
+    .item-row .item-name{grid-column:auto}
+    .item-del{grid-column:auto;grid-row:auto}
+  }
+
+  /* Empty state */
+  .empty-icon{width:3rem;height:3rem;border-radius:1rem;background:#F1F5F9;color:#94A3B8;display:grid;place-items:center;margin:0 auto .75rem}
+  .empty-icon svg{width:24px;height:24px}
+
+  /* Toast */
+  .toast{
+    position:fixed;left:50%;bottom:1.25rem;z-index:60;transform:translate(-50%,1.5rem);opacity:0;
+    pointer-events:none;display:inline-flex;align-items:center;gap:.5rem;max-width:calc(100vw - 2rem);
+    padding:.6rem .9rem;border-radius:.7rem;background:var(--ink-2);color:#fff;font-size:.78rem;font-weight:600;
+    box-shadow:0 18px 40px -14px rgba(15,23,42,.7);transition:opacity .2s,transform .2s;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast svg{width:16px;height:16px;flex:none;color:#34D399}
+  .toast.toast-error{background:#7F1D1D}
+  .toast.toast-error svg{color:#FCA5A5}
+
+  .save-dot{width:.4rem;height:.4rem;border-radius:99px;background:var(--done);box-shadow:0 0 0 3px rgba(16,185,129,.12);flex:none}
+
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  @keyframes pop{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}
+  @keyframes sheet{from{opacity:.4;transform:translateY(24px)}to{opacity:1;transform:none}}
+  @media(prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms !important;transition-duration:.001ms !important}
+  }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="relative z-10 mx-auto flex h-16 max-w-[1440px] items-center gap-2.5 px-3 sm:h-[68px] sm:gap-3 sm:px-6 lg:px-8">
+    <svg class="logo-mark h-10 w-10 shrink-0 sm:h-11 sm:w-11" viewBox="0 0 48 48" aria-hidden="true">
+      <g fill="#F97316">
+        <circle cx="24" cy="24" r="15.5"/>
+        <rect x="22" y="1.5" width="4" height="7" rx="1.6"/>
+        <rect x="22" y="39.5" width="4" height="7" rx="1.6"/>
+        <rect x="1.5" y="22" width="7" height="4" rx="1.6"/>
+        <rect x="39.5" y="22" width="7" height="4" rx="1.6"/>
+        <rect x="22" y="1.5" width="4" height="7" rx="1.6" transform="rotate(45 24 24)"/>
+        <rect x="22" y="39.5" width="4" height="7" rx="1.6" transform="rotate(45 24 24)"/>
+        <rect x="1.5" y="22" width="7" height="4" rx="1.6" transform="rotate(45 24 24)"/>
+        <rect x="39.5" y="22" width="7" height="4" rx="1.6" transform="rotate(45 24 24)"/>
+        <rect x="22" y="1.5" width="4" height="7" rx="1.6" transform="rotate(135 24 24)"/>
+        <rect x="22" y="39.5" width="4" height="7" rx="1.6" transform="rotate(135 24 24)"/>
+        <rect x="1.5" y="22" width="7" height="4" rx="1.6" transform="rotate(135 24 24)"/>
+        <rect x="39.5" y="22" width="7" height="4" rx="1.6" transform="rotate(135 24 24)"/>
+      </g>
+      <circle cx="24" cy="24" r="11" fill="#1E293B"/>
+      <path d="M18.1 24.3l4.1 4.1 7.7-8.1" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+
+    <div class="min-w-0">
+      <div class="flex items-baseline gap-1.5">
+        <span class="truncate text-[15px] font-extrabold tracking-tight sm:text-[17px]">AutoFlow</span>
+        <span class="hidden text-[15px] font-medium text-slate-400 sm:inline sm:text-[17px]">CRM</span>
+      </div>
+      <p class="hidden text-[10px] font-medium uppercase tracking-[0.18em] text-slate-400 sm:block">Трекер заказ-нарядов</p>
+    </div>
+
+    <div class="ml-auto flex items-center gap-1.5 sm:gap-2">
+      <button type="button" id="btnExport" class="btn btn-header btn-icon sm:w-auto sm:px-3" title="Экспорт реестра в CSV" aria-label="Экспорт реестра в CSV">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
+        <span class="hidden sm:inline">Экспорт в CSV</span>
+      </button>
+      <button type="button" id="btnNew" class="btn btn-primary px-3 sm:px-4">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span class="hidden sm:inline">Новый заказ-наряд</span>
+        <span class="sm:hidden">Новый</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="mx-auto w-full max-w-[1440px] flex-1 px-3 pb-6 sm:px-6 lg:px-8">
+
+  <div class="flex flex-wrap items-end justify-between gap-2 pt-4 sm:pt-6">
+    <div>
+      <h1 class="text-[17px] font-extrabold tracking-tight sm:text-xl">Заказ-наряды</h1>
+      <p class="mt-0.5 text-[11px] text-slate-500 sm:text-xs">
+        <span id="todayLabel">—</span> · <span id="ordersCount">0 заказ-нарядов</span>
+      </p>
+    </div>
+    <div class="flex items-center gap-2 text-[11px] text-slate-400">
+      <span id="saveStatus" class="inline-flex items-center gap-1.5">
+        <span class="save-dot"></span><span id="saveStatusText">Данные в localStorage</span>
+      </span>
+    </div>
+  </div>
+
+  <section aria-label="Показатели" class="mt-3 grid grid-cols-2 gap-2.5 sm:mt-4 sm:gap-3 xl:grid-cols-4">
+    <article class="kpi">
+      <div class="flex items-start justify-between gap-2">
+        <p class="kpi-label">В работе сейчас</p>
+        <span class="kpi-icon" style="--ic:#3B82F6;--ib:#EFF6FF">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0 5 5L21 21H10l-7.7-7.7a4 4 0 0 1 5-5Z"/><path d="m7 10 2 2"/></svg>
+        </span>
+      </div>
+      <p class="kpi-num num" id="kpiActive">0</p>
+      <p class="kpi-sub" id="kpiActiveSub">—</p>
+    </article>
+
+    <article class="kpi">
+      <div class="flex items-start justify-between gap-2">
+        <p class="kpi-label">Готово к выдаче</p>
+        <span class="kpi-icon" style="--ic:#10B981;--ib:#ECFDF5">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.4 2.7 2.7L16 9.6"/></svg>
+        </span>
+      </div>
+      <p class="kpi-num num" id="kpiReady">0</p>
+      <p class="kpi-sub" id="kpiReadySub">—</p>
+    </article>
+
+    <article class="kpi" id="kpiLateCard">
+      <div class="flex items-start justify-between gap-2">
+        <p class="kpi-label">Просрочено по сроку</p>
+        <span class="kpi-icon" style="--ic:#EF4444;--ib:#FEF2F2">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 2.5 17.4A1.7 1.7 0 0 0 4 20h16a1.7 1.7 0 0 0 1.5-2.6L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 16.5h.01"/></svg>
+        </span>
+      </div>
+      <p class="kpi-num num" id="kpiLate">0</p>
+      <p class="kpi-sub" id="kpiLateSub">—</p>
+    </article>
+
+    <article class="kpi">
+      <div class="flex items-start justify-between gap-2">
+        <p class="kpi-label">Выручка по заказам</p>
+        <span class="kpi-icon" style="--ic:#F97316;--ib:#FFF7ED">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9v.01M18 15v.01"/></svg>
+        </span>
+      </div>
+      <p class="kpi-num num" id="kpiRevenue">0 ₽</p>
+      <p class="kpi-sub" id="kpiRevenueSub">—</p>
+    </article>
+  </section>
+
+  <section aria-label="Поиск и фильтры" class="mt-3 rounded-2xl border border-slate-200/80 bg-white p-2.5 shadow-sm sm:p-3">
+    <div class="flex flex-col gap-2.5 xl:flex-row xl:items-center">
+      <div class="seg" role="group" aria-label="Представление заказ-нарядов">
+        <button type="button" id="viewBoard" aria-pressed="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5.5" height="16" rx="1.2"/><rect x="9.5" y="4" width="5.5" height="11" rx="1.2"/><rect x="16" y="4" width="5" height="7" rx="1.2"/></svg>
+          Канбан
+        </button>
+        <button type="button" id="viewTable" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M9 10v10"/></svg>
+          Таблица
+        </button>
+      </div>
+
+      <div class="search xl:w-80" id="searchWrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="search" type="search" placeholder="Номер, авто, госномер, клиент" autocomplete="off" aria-label="Живой поиск по заказ-нарядам">
+        <button type="button" class="search-clear" id="searchClear" aria-label="Очистить поиск">×</button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 xl:ml-auto">
+        <button type="button" id="filterAll" class="chip chip-all" aria-pressed="true">
+          Все <span class="chip-count" id="allCount">0</span>
+        </button>
+        <button type="button" id="filterLate" class="chip chip-late" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 2.5 17.4A1.7 1.7 0 0 0 4 20h16a1.7 1.7 0 0 0 1.5-2.6L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 16.5h.01"/></svg>
+          Просроченные <span class="chip-count" id="lateCount">0</span>
+        </button>
+        <select id="mechanicFilter" class="select" aria-label="Фильтр по механику">
+          <option value="all">Все механики</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section id="boardView" class="mt-3 sm:mt-4" aria-label="Канбан-доска заказ-нарядов">
+    <div id="board" class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4"></div>
+  </section>
+
+  <section id="tableView" class="mt-3 hidden sm:mt-4" aria-label="Таблица заказ-нарядов">
+    <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="th col-number"><button type="button" class="th-btn" data-sort="number">№ <span class="sort-ind">↕</span></button></th>
+              <th class="th col-car">Автомобиль</th>
+              <th class="th col-client">Клиент</th>
+              <th class="th col-works">Работы</th>
+              <th class="th col-mech">Механик</th>
+              <th class="th col-due"><button type="button" class="th-btn" data-sort="due">Срок <span class="sort-ind">↕</span></button></th>
+              <th class="th col-sum right"><button type="button" class="th-btn" data-sort="total">Сумма <span class="sort-ind">↕</span></button></th>
+              <th class="th col-status"><button type="button" class="th-btn" data-sort="status">Статус <span class="sort-ind">↕</span></button></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-3 py-2.5 text-[11px] text-slate-500 sm:px-4">
+        <span id="tableFootCount">—</span>
+        <span id="tableFootSum" class="num font-semibold text-slate-600">—</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="emptyState" class="mt-4 hidden rounded-2xl border border-dashed border-slate-300 bg-white/70 px-5 py-10 text-center sm:py-14">
+    <div class="empty-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    </div>
+    <h2 id="emptyTitle" class="text-sm font-bold">Ничего не найдено</h2>
+    <p id="emptyText" class="mx-auto mt-1 max-w-sm text-xs text-slate-500">Измените запрос или сбросьте фильтры.</p>
+    <button type="button" id="btnClearFilters" class="btn btn-dark mt-4">Сбросить фильтры</button>
+  </section>
+
+  <footer class="mt-6 border-t border-slate-200/80 pt-4 sm:mt-8">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <p class="max-w-xl text-[11px] leading-relaxed text-slate-400">
+        AutoFlow CRM · учебный прототип. Заказ-наряды, статусы и суммы хранятся только в этом браузере (localStorage), сервер не используется.
+      </p>
+      <button type="button" id="btnReset" class="btn btn-ghost self-start sm:self-auto">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+        Сбросить демо-данные
+      </button>
+    </div>
+  </footer>
+</main>
+
+<!-- Модальное окно заказ-наряда -->
+<div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-scroll">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="modalNumber" class="zn-chip">ЗН-000</span>
+            <span id="modalLateBadge" class="hidden rounded-md border border-red-200 bg-red-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-600">Просрочено</span>
+          </div>
+          <h2 id="modalTitle" class="mt-1.5 truncate text-base font-bold sm:text-lg">Новый заказ-наряд</h2>
+          <p id="modalSub" class="truncate text-[11px] text-slate-500">—</p>
+        </div>
+        <button type="button" class="modal-close" data-close aria-label="Закрыть окно">×</button>
+      </div>
+
+      <form id="orderForm" novalidate>
+        <div class="modal-body">
+          <section class="form-section">
+            <h3 class="form-title">Клиент</h3>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <label class="flabel" for="fClient">ФИО клиента <span class="req">*</span>
+                <input id="fClient" class="field" type="text" placeholder="Сергей Кузнецов" autocomplete="off">
+              </label>
+              <label class="flabel" for="fPhone">Телефон
+                <input id="fPhone" class="field num" type="tel" placeholder="+7 916 000-00-00" autocomplete="off">
+              </label>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <h3 class="form-title">Автомобиль</h3>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <label class="flabel" for="fCar">Марка и модель <span class="req">*</span>
+                <input id="fCar" class="field" type="text" placeholder="Toyota Camry" autocomplete="off">
+              </label>
+              <label class="flabel" for="fPlate">Госномер <span class="req">*</span>
+                <input id="fPlate" class="field num" type="text" placeholder="А777МР77" autocomplete="off" maxlength="12">
+              </label>
+              <label class="flabel sm:col-span-2" for="fMileage">Пробег, км
+                <input id="fMileage" class="field num" type="number" min="0" step="100" placeholder="148 200" inputmode="numeric">
+              </label>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="flex items-end justify-between gap-2">
+              <h3 class="form-title flex-1">Работы и запчасти</h3>
+            </div>
+            <div id="itemsList" class="items"></div>
+            <button type="button" id="btnAddItem" class="btn btn-ghost self-start">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              Добавить строку
+            </button>
+            <p class="text-[11px] leading-relaxed text-slate-400">Итоговая сумма заказ-наряда считается автоматически: работы + запчасти.</p>
+          </section>
+
+          <section class="form-section">
+            <h3 class="form-title">Организация ремонта</h3>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <label class="flabel" for="fMechanic">Механик <span class="req">*</span>
+                <input id="fMechanic" class="field" type="text" list="mechanicsList" placeholder="Игорь Соколов" autocomplete="off">
+                <datalist id="mechanicsList"></datalist>
+              </label>
+              <label class="flabel" for="fDue">Плановая дата выдачи <span class="req">*</span>
+                <input id="fDue" class="field num" type="date">
+              </label>
+              <label class="flabel" for="fStatus">Статус
+                <select id="fStatus" class="field">
+                  <option value="intake">Приёмка</option>
+                  <option value="inwork">В работе</option>
+                  <option value="waiting">Ждёт запчасти</option>
+                  <option value="done">Готово / Выдано</option>
+                </select>
+              </label>
+              <label class="flabel sm:col-span-2" for="fComment">Комментарий мастера
+                <textarea id="fComment" class="field" rows="2" placeholder="Что важно знать по этому заказу"></textarea>
+              </label>
+            </div>
+          </section>
+        </div>
+
+        <div class="modal-foot">
+          <div class="foot-total min-w-0">
+            <div class="flex items-baseline gap-2">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Итого</span>
+              <span id="modalTotal" class="num text-lg font-extrabold tracking-tight">0 ₽</span>
+            </div>
+            <p id="modalBreakdown" class="num text-[11px] text-slate-500">Работы 0 ₽ · Запчасти 0 ₽</p>
+          </div>
+          <div class="foot-actions">
+            <button type="button" id="modalDelete" class="btn btn-danger hidden" title="Удалить заказ-наряд" aria-label="Удалить заказ-наряд">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/><path d="M10 11v5M14 11v5"/></svg>
+            </button>
+            <button type="button" class="btn btn-ghost" data-close>Отмена</button>
+            <button type="submit" id="modalSave" class="btn btn-primary">Сохранить</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- Константы ---------- */
+  var STORAGE_KEY = 'autoflow_crm_v1';
+
+  var STATUSES = {
+    intake:  { label: 'Приёмка',         short: 'Приёмка',  color: '#3B82F6', next: 'inwork',  nextLabel: 'В работу' },
+    inwork:  { label: 'В работе',        short: 'В работе', color: '#F59E0B', next: 'waiting', nextLabel: 'Ждёт запчасти' },
+    waiting: { label: 'Ждёт запчасти',   short: 'Ждёт запчасти', color: '#F59E0B', next: 'done', nextLabel: 'Готово' },
+    done:    { label: 'Готово / Выдано', short: 'Готово',   color: '#10B981', next: null,      nextLabel: '' }
+  };
+  var STATUS_ORDER = ['intake', 'inwork', 'waiting', 'done'];
+  var COLUMNS = [
+    { key: 'intake',  title: 'Приёмка' },
+    { key: 'inwork',  title: 'В работе' },
+    { key: 'waiting', title: 'Ждёт запчасти' },
+    { key: 'done',    title: 'Готово / Выдано' }
+  ];
+
+  var MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+
+  var ICON = {
+    cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>',
+    alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 2.5 17.4A1.7 1.7 0 0 0 4 20h16a1.7 1.7 0 0 0 1.5-2.6L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 16.5h.01"/></svg>',
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c.7-3.4 3.5-5.2 7-5.2s6.3 1.8 7 5.2"/></svg>',
+    arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>'
+  };
+
+  /* ---------- Утилиты ---------- */
+  function $(id) { return document.getElementById(id); }
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  function num(value) {
+    var n = Number(value);
+    return isFinite(n) && n > 0 ? Math.round(n) : 0;
+  }
+
+  function uid() {
+    return 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  function isoDate(date) {
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+  }
+
+  function todayISO() {
+    var d = new Date();
+    d.setHours(12, 0, 0, 0);
+    return isoDate(d);
+  }
+
+  function shiftISO(days) {
+    var d = new Date();
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() + days);
+    return isoDate(d);
+  }
+
+  function parseISO(value) {
+    var parts = String(value || '').split('-').map(Number);
+    if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return null;
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+  }
+
+  function fmtDue(value) {
+    var d = parseISO(value);
+    if (!d) return '—';
+    return d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()];
+  }
+
+  function fmtDateFull(value) {
+    var d = parseISO(value);
+    if (!d) return '—';
+    return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear();
+  }
+
+  function daysLate(order) {
+    var d = parseISO(order.due);
+    if (!d) return 0;
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    var due = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    return Math.max(0, Math.round((today - due) / 86400000));
+  }
+
+  function isLate(order) {
+    return order.status !== 'done' && !!order.due && order.due < todayISO();
+  }
+
+  function money(value) {
+    return Math.round(Number(value) || 0).toLocaleString('ru-RU') + ' ₽';
+  }
+
+  function moneyPlain(value) {
+    return Math.round(Number(value) || 0).toLocaleString('ru-RU');
+  }
+
+  function plural(n, one, few, many) {
+    var n10 = n % 10, n100 = n % 100;
+    if (n10 === 1 && n100 !== 11) return one;
+    if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return few;
+    return many;
+  }
+
+  function initials(name) {
+    var parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '—';
+    return (parts[0].charAt(0) + (parts[1] ? parts[1].charAt(0) : '')).toUpperCase();
+  }
+
+  function laborOf(order) {
+    return (order.items || []).reduce(function (sum, item) { return sum + num(item.labor); }, 0);
+  }
+
+  function partsOf(order) {
+    return (order.items || []).reduce(function (sum, item) { return sum + num(item.parts); }, 0);
+  }
+
+  function totalOf(order) {
+    return laborOf(order) + partsOf(order);
+  }
+
+  function worksSummary(order) {
+    var names = (order.items || []).map(function (item) { return item.name; }).filter(Boolean);
+    return names.length ? names.join(' · ') : 'Работы не указаны';
+  }
+
+  function norm(value) {
+    return String(value == null ? '' : value).toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+  }
+
+  function compact(value) {
+    return norm(value).replace(/\s+/g, '');
+  }
+
+  /* ---------- Демо-данные ---------- */
+  function demoOrders() {
+    var created = new Date().toISOString();
+    return [
+      {
+        id: uid(), number: 'ЗН-104', createdAt: created, status: 'waiting', due: shiftISO(-2),
+        mechanic: 'Игорь Соколов',
+        client: { name: 'Сергей Кузнецов', phone: '+7 916 244-18-07' },
+        car: { model: 'Toyota Camry', plate: 'А777МР77', mileage: 148200 },
+        items: [
+          { name: 'Замена передних тормозных дисков и колодок', labor: 3200, parts: 12400 },
+          { name: 'Диагностика тормозной системы', labor: 900, parts: 0 }
+        ],
+        comment: 'Ожидаем поставку дисков, клиент предупреждён. Выдача после 16:00.'
+      },
+      {
+        id: uid(), number: 'ЗН-105', createdAt: created, status: 'inwork', due: shiftISO(0),
+        mechanic: 'Дмитрий Лебедев',
+        client: { name: 'Анна Морозова', phone: '+7 903 118-62-45' },
+        car: { model: 'Kia Rio', plate: 'В532ТК50', mileage: 96400 },
+        items: [
+          { name: 'ТО-60000: масло, свечи, воздушный фильтр', labor: 2800, parts: 6350 },
+          { name: 'Компьютерная диагностика', labor: 1200, parts: 0 }
+        ],
+        comment: 'Проверить люфт рулевой рейки, при необходимости согласовать с клиентом.'
+      },
+      {
+        id: uid(), number: 'ЗН-106', createdAt: created, status: 'intake', due: shiftISO(2),
+        mechanic: 'Артём Гусев',
+        client: { name: 'Михаил Воронов', phone: '+7 925 730-04-19' },
+        car: { model: 'Volkswagen Tiguan', plate: 'Е901ОР99', mileage: 212000 },
+        items: [
+          { name: 'Диагностика АКПП, замена масла в коробке', labor: 4500, parts: 11800 },
+          { name: 'Замена салонного фильтра', labor: 600, parts: 1100 }
+        ],
+        comment: 'Клиент жалуется на рывки при переключении 2→3.'
+      },
+      {
+        id: uid(), number: 'ЗН-107', createdAt: created, status: 'inwork', due: shiftISO(1),
+        mechanic: 'Игорь Соколов',
+        client: { name: 'Ольга Смирнова', phone: '+7 967 502-88-31' },
+        car: { model: 'Skoda Octavia', plate: 'К218ХВ77', mileage: 173500 },
+        items: [
+          { name: 'Замена лобового стекла, ремонт скола', labor: 5400, parts: 19900 },
+          { name: 'Полировка фар', labor: 1800, parts: 0 }
+        ],
+        comment: 'Стекло оригинальное, гарантия 1 год. Клиент просил позвонить за час до выдачи.'
+      },
+      {
+        id: uid(), number: 'ЗН-108', createdAt: created, status: 'done', due: shiftISO(-1),
+        mechanic: 'Дмитрий Лебедев',
+        client: { name: 'Павел Ефимов', phone: '+7 910 355-72-08' },
+        car: { model: 'Lada Vesta', plate: 'М674АС62', mileage: 64800 },
+        items: [
+          { name: 'Ремонт генератора, замена ремня', labor: 3600, parts: 4900 },
+          { name: 'Замена лампы ближнего света', labor: 300, parts: 700 }
+        ],
+        comment: 'Выдано, оплата картой. Гарантия на генератор 6 месяцев.'
+      },
+      {
+        id: uid(), number: 'ЗН-109', createdAt: created, status: 'done', due: shiftISO(1),
+        mechanic: 'Артём Гусев',
+        client: { name: 'Екатерина Волкова', phone: '+7 926 841-15-63' },
+        car: { model: 'BMW 320i', plate: 'О345РУ77', mileage: 89300 },
+        items: [
+          { name: 'Плановое ТО, замена тормозных колодок', labor: 4800, parts: 13250 },
+          { name: 'Мойка и химчистка салона', labor: 2500, parts: 0 }
+        ],
+        comment: 'Готово, клиент приедет завтра к 11:00.'
+      }
+    ];
+  }
+
+  /* ---------- Нормализация и хранение ---------- */
+  function normalizeOrder(raw) {
+    raw = raw || {};
+    var status = STATUSES[raw.status] ? raw.status : 'intake';
+    var due = /^\d{4}-\d{2}-\d{2}$/.test(raw.due || '') ? raw.due : todayISO();
+    var client = raw.client || {};
+    var car = raw.car || {};
+    var items = Array.isArray(raw.items) ? raw.items.map(function (item) {
+      item = item || {};
+      return { name: String(item.name || ''), labor: num(item.labor), parts: num(item.parts) };
+    }).filter(function (item) { return item.name || item.labor || item.parts; }) : [];
+
+    return {
+      id: raw.id ? String(raw.id) : uid(),
+      number: String(raw.number || 'ЗН-000'),
+      createdAt: raw.createdAt || new Date().toISOString(),
+      status: status,
+      due: due,
+      mechanic: String(raw.mechanic || ''),
+      client: { name: String(client.name || ''), phone: String(client.phone || '') },
+      car: { model: String(car.model || ''), plate: String(car.plate || ''), mileage: num(car.mileage) },
+      items: items,
+      comment: String(raw.comment || '')
+    };
+  }
+
+  function loadData() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return { orders: demoOrders(), view: 'board', seeded: true };
+      var data = JSON.parse(raw);
+      if (!data || !Array.isArray(data.orders)) return { orders: demoOrders(), view: 'board', seeded: true };
+      return {
+        orders: data.orders.map(normalizeOrder),
+        view: data.view === 'table' ? 'table' : 'board',
+        seeded: false
+      };
+    } catch (err) {
+      return { orders: demoOrders(), view: 'board', seeded: true };
+    }
+  }
+
+  var loaded = loadData();
+
+  var state = {
+    orders: loaded.orders,
+    view: loaded.view,
+    query: '',
+    overdueOnly: false,
+    mechanic: 'all',
+    sort: { key: 'due', dir: 'asc' }
+  };
+
+  var editingId = null;
+  var currentNumber = '';
+  var lastMechanics = [];
+
+  /* ---------- Сохранение ---------- */
+  function persist() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, orders: state.orders, view: state.view }));
+      markSaved(true);
+    } catch (err) {
+      markSaved(false);
+      toast('Не удалось сохранить данные в браузере', 'error');
+    }
+  }
+
+  function markSaved(ok) {
+    var label = $('saveStatusText');
+    if (!label) return;
+    if (ok) {
+      var time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      label.textContent = 'Сохранено · ' + time;
+      label.previousElementSibling.style.background = '#10B981';
+    } else {
+      label.textContent = 'Ошибка сохранения';
+      label.previousElementSibling.style.background = '#EF4444';
+    }
+  }
+
+  /* ---------- Фильтрация и сортировка ---------- */
+  function getFiltered() {
+    var query = norm(state.query);
+    var queryCompact = compact(state.query);
+
+    return state.orders.filter(function (order) {
+      if (state.mechanic !== 'all' && order.mechanic !== state.mechanic) return false;
+      if (state.overdueOnly && !isLate(order)) return false;
+      if (!query) return true;
+
+      var haystack = norm([
+        order.number, order.car.model, order.car.plate, order.client.name,
+        order.client.phone, order.mechanic, order.comment,
+        (order.items || []).map(function (item) { return item.name; }).join(' ')
+      ].join(' '));
+
+      var byWords = query.split(' ').every(function (word) { return haystack.indexOf(word) !== -1; });
+      if (byWords) return true;
+      return !!queryCompact && compact(haystack).indexOf(queryCompact) !== -1;
+    });
+  }
+
+  function sortOrders(list) {
+    var key = state.sort.key;
+    var dir = state.sort.dir === 'desc' ? -1 : 1;
+    var sorted = list.slice();
+
+    sorted.sort(function (a, b) {
+      var result = 0;
+      if (key === 'number') {
+        result = (parseInt(a.number.replace(/\D/g, ''), 10) || 0) - (parseInt(b.number.replace(/\D/g, ''), 10) || 0);
+      } else if (key === 'total') {
+        result = totalOf(a) - totalOf(b);
+      } else if (key === 'status') {
+        result = STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status);
+      } else {
+        result = String(a.due).localeCompare(String(b.due));
+      }
+      if (result === 0) result = String(a.number).localeCompare(String(b.number));
+      return result * dir;
+    });
+
+    return sorted;
+  }
+
+  /* ---------- Рендер ---------- */
+  function render() {
+    var list = sortOrders(getFiltered());
+    renderKPI();
+    renderBoard(list);
+    renderTable(list);
+    renderFilters();
+    renderView(list);
+    $('ordersCount').textContent = state.orders.length + ' ' + plural(state.orders.length, 'заказ-наряд', 'заказ-наряда', 'заказ-нарядов');
+  }
+
+  function renderKPI() {
+    var counts = { intake: 0, inwork: 0, waiting: 0, done: 0 };
+    var revenue = 0;
+    state.orders.forEach(function (order) {
+      counts[order.status] = (counts[order.status] || 0) + 1;
+      revenue += totalOf(order);
+    });
+
+    var active = counts.intake + counts.inwork + counts.waiting;
+    var readySum = state.orders.filter(function (o) { return o.status === 'done'; })
+      .reduce(function (sum, o) { return sum + totalOf(o); }, 0);
+    var late = state.orders.filter(isLate);
+    var maxLate = late.reduce(function (max, order) { return Math.max(max, daysLate(order)); }, 0);
+
+    $('kpiActive').textContent = active;
+    $('kpiActiveSub').textContent = active
+      ? 'Приёмка ' + counts.intake + ' · В работе ' + counts.inwork + ' · Запчасти ' + counts.waiting
+      : 'Активных заказов нет';
+
+    $('kpiReady').textContent = counts.done;
+    $('kpiReadySub').textContent = counts.done ? 'К выдаче: ' + money(readySum) : 'Готовых авто нет';
+
+    $('kpiLate').textContent = late.length;
+    $('kpiLateSub').textContent = late.length
+      ? 'Максимальная просрочка ' + maxLate + ' дн.'
+      : 'Все заказы в срок';
+    $('kpiLateCard').classList.toggle('kpi-late', late.length > 0);
+
+    $('kpiRevenue').textContent = money(revenue);
+    $('kpiRevenueSub').textContent = state.orders.length
+      ? 'Средний чек ' + money(Math.round(revenue / state.orders.length))
+      : 'Нет данных';
+  }
+
+  function cardHTML(order) {
+    var status = STATUSES[order.status];
+    var late = isLate(order);
+    var lateDays = late ? daysLate(order) : 0;
+    var dueText = fmtDue(order.due) + (late ? ' · ' + lateDays + ' дн.' : '');
+    var dueTitle = late ? 'Просрочено на ' + lateDays + ' дн.' : 'Плановая дата выдачи';
+
+    return '<article class="ocard" style="--sc:' + status.color + '" data-id="' + esc(order.id) + '" tabindex="0" role="button" draggable="true" aria-label="Заказ-наряд ' + esc(order.number) + ', ' + esc(order.car.model) + ', открыть для редактирования">' +
+      '<div class="ocard-top">' +
+        '<span class="zn">' + esc(order.number) + '</span>' +
+        '<span class="due' + (late ? ' late' : '') + '" title="' + esc(dueTitle) + '">' +
+          (late ? ICON.alert : ICON.cal) + esc(dueText) +
+        '</span>' +
+      '</div>' +
+      '<h3 class="car">' + esc(order.car.model || 'Автомобиль не указан') + '</h3>' +
+      '<div class="car-meta">' +
+        '<span class="plate">' + esc(order.car.plate || '—') + '</span>' +
+        (order.car.mileage ? '<span class="mileage">' + moneyPlain(order.car.mileage) + ' км</span>' : '') +
+      '</div>' +
+      '<div class="client">' + ICON.user + '<span>' + esc(order.client.name || 'Клиент не указан') + (order.client.phone ? ' · ' + esc(order.client.phone) : '') + '</span></div>' +
+      '<p class="work">' + esc(worksSummary(order)) + '</p>' +
+      '<div class="ocard-foot">' +
+        '<div class="mech"><span class="ava">' + esc(initials(order.mechanic)) + '</span><span>' + esc(order.mechanic || 'Механик не назначен') + '</span></div>' +
+        '<div class="total">' + money(totalOf(order)) + '</div>' +
+      '</div>' +
+      (status.next
+        ? '<button type="button" class="next-btn" data-next="' + esc(order.id) + '">' + esc(status.nextLabel) + ' ' + ICON.arrow + '</button>'
+        : '') +
+    '</article>';
+  }
+
+  function renderBoard(list) {
+    var board = $('board');
+    board.innerHTML = COLUMNS.map(function (column) {
+      var status = STATUSES[column.key];
+      var items = list.filter(function (order) { return order.status === column.key; });
+      var sum = items.reduce(function (acc, order) { return acc + totalOf(order); }, 0);
+
+      return '<section class="col" data-status="' + column.key + '" aria-label="' + esc(column.title) + '">' +
+        '<header class="col-head">' +
+          '<span class="col-dot" style="background:' + status.color + '"></span>' +
+          '<span class="col-title">' + esc(column.title) + '</span>' +
+          '<span class="col-count">' + items.length + '</span>' +
+        '</header>' +
+        '<div class="col-sum">' + (items.length ? money(sum) : '—') + '</div>' +
+        '<div class="col-body">' +
+          (items.length ? items.map(cardHTML).join('') : '<div class="col-empty">Нет заказов</div>') +
+        '</div>' +
+      '</section>';
+    }).join('');
+  }
+
+  function statusOptions(selected) {
+    return STATUS_ORDER.map(function (key) {
+      return '<option value="' + key + '"' + (key === selected ? ' selected' : '') + '>' + esc(STATUSES[key].label) + '</option>';
+    }).join('');
+  }
+
+  function rowHTML(order) {
+    var status = STATUSES[order.status];
+    var late = isLate(order);
+
+    return '<tr data-id="' + esc(order.id) + '" tabindex="0" aria-label="Заказ-наряд ' + esc(order.number) + '">' +
+      '<td class="col-number">' +
+        '<span class="t-zn-cell">' +
+          '<span class="t-zn">' + esc(order.number) + '</span>' +
+          (late ? '<span class="t-late-note">Просрочен</span>' : '') +
+        '</span>' +
+      '</td>' +
+      '<td class="col-car" data-label="Автомобиль">' +
+        '<div class="t-model">' + esc(order.car.model || '—') + '</div>' +
+        '<div class="car-meta"><span class="plate">' + esc(order.car.plate || '—') + '</span>' +
+          (order.car.mileage ? '<span class="mileage">' + moneyPlain(order.car.mileage) + ' км</span>' : '') +
+        '</div>' +
+      '</td>' +
+      '<td class="col-client" data-label="Клиент">' +
+        '<div class="t-client">' + esc(order.client.name || '—') + '</div>' +
+        (order.client.phone ? '<div class="t-phone">' + esc(order.client.phone) + '</div>' : '') +
+      '</td>' +
+      '<td class="col-works" data-label="Работы">' +
+        '<div class="t-works" title="' + esc(worksSummary(order)) + '">' + esc(worksSummary(order)) + '</div>' +
+      '</td>' +
+      '<td class="col-mech" data-label="Механик">' +
+        '<div class="mech"><span class="ava">' + esc(initials(order.mechanic)) + '</span><span>' + esc(order.mechanic || '—') + '</span></div>' +
+      '</td>' +
+      '<td class="col-due" data-label="Срок">' +
+        '<div class="t-date' + (late ? ' late' : '') + '">' + fmtDateFull(order.due) + '</div>' +
+        (late ? '<div class="t-late-note">+' + daysLate(order) + ' дн.</div>' : '') +
+      '</td>' +
+      '<td class="col-sum" data-label="Сумма">' +
+        '<div class="t-total">' + money(totalOf(order)) + '</div>' +
+      '</td>' +
+      '<td class="col-status" data-label="Статус">' +
+        '<select class="status-select" data-id="' + esc(order.id) + '" aria-label="Статус заказ-наряда ' + esc(order.number) + '" ' +
+          'style="color:' + status.color + ';background-color:' + status.color + '14;border-color:' + status.color + '4D">' +
+          statusOptions(order.status) +
+        '</select>' +
+      '</td>' +
+    '</tr>';
+  }
+
+  function renderTable(list) {
+    var body = $('tableBody');
+    body.innerHTML = list.map(rowHTML).join('');
+
+    var sum = list.reduce(function (acc, order) { return acc + totalOf(order); }, 0);
+    $('tableFootCount').textContent = 'Показано ' + list.length + ' из ' + state.orders.length;
+    $('tableFootSum').textContent = 'Итого: ' + money(sum);
+
+    document.querySelectorAll('[data-sort]').forEach(function (button) {
+      var active = button.dataset.sort === state.sort.key;
+      button.classList.toggle('sorted', active);
+      var indicator = button.querySelector('.sort-ind');
+      if (indicator) indicator.textContent = active ? (state.sort.dir === 'asc' ? '↑' : '↓') : '↕';
+    });
+  }
+
+  function renderFilters() {
+    $('allCount').textContent = state.orders.length;
+    $('lateCount').textContent = state.orders.filter(isLate).length;
+    $('filterAll').setAttribute('aria-pressed', String(!state.overdueOnly));
+    $('filterLate').setAttribute('aria-pressed', String(state.overdueOnly));
+    $('searchWrap').classList.toggle('has-value', !!state.query);
+
+    var mechanics = [];
+    state.orders.forEach(function (order) {
+      if (order.mechanic && mechanics.indexOf(order.mechanic) === -1) mechanics.push(order.mechanic);
+    });
+    mechanics.sort(function (a, b) { return a.localeCompare(b, 'ru'); });
+
+    if (state.mechanic !== 'all' && mechanics.indexOf(state.mechanic) === -1) state.mechanic = 'all';
+
+    var select = $('mechanicFilter');
+    select.innerHTML = '<option value="all">Все механики</option>' + mechanics.map(function (name) {
+      return '<option value="' + esc(name) + '">' + esc(name) + '</option>';
+    }).join('');
+    select.value = state.mechanic;
+
+    if (mechanics.join('|') !== lastMechanics.join('|')) {
+      lastMechanics = mechanics;
+      $('mechanicsList').innerHTML = mechanics.map(function (name) {
+        return '<option value="' + esc(name) + '"></option>';
+      }).join('');
+    }
+  }
+
+  function renderView(list) {
+    var empty = list.length === 0;
+    $('emptyState').classList.toggle('hidden', !empty);
+    $('boardView').classList.toggle('hidden', empty || state.view !== 'board');
+    $('tableView').classList.toggle('hidden', empty || state.view !== 'table');
+
+    $('viewBoard').setAttribute('aria-pressed', String(state.view === 'board'));
+    $('viewTable').setAttribute('aria-pressed', String(state.view === 'table'));
+
+    if (empty) {
+      var hasOrders = state.orders.length > 0;
+      $('emptyTitle').textContent = hasOrders ? 'Ничего не найдено' : 'Реестр пуст';
+      $('emptyText').textContent = hasOrders
+        ? 'Измените поисковый запрос или сбросьте фильтры.'
+        : 'Создайте первый заказ-наряд или загрузите демонстрационный набор из шести заказов.';
+      $('btnClearFilters').textContent = hasOrders ? 'Сбросить фильтры' : 'Загрузить демо-данные';
+    }
+  }
+
+  /* ---------- Действия со статусами ---------- */
+  function changeStatus(id, status) {
+    if (!STATUSES[status]) return;
+    var order = state.orders.find(function (item) { return item.id === id; });
+    if (!order || order.status === status) return;
+    order.status = status;
+    persist();
+    render();
+    toast(order.number + ' → ' + STATUSES[status].label);
+  }
+
+  function advance(id) {
+    var order = state.orders.find(function (item) { return item.id === id; });
+    if (!order) return;
+    var next = STATUSES[order.status].next;
+    if (next) changeStatus(id, next);
+  }
+
+  /* ---------- Модальное окно ---------- */
+  function nextNumber() {
+    var max = 100;
+    state.orders.forEach(function (order) {
+      var n = parseInt(String(order.number).replace(/\D/g, ''), 10);
+      if (isFinite(n) && n > max) max = n;
+    });
+    return 'ЗН-' + (max + 1);
+  }
+
+  function blankOrder() {
+    return {
+      number: nextNumber(),
+      client: { name: '', phone: '' },
+      car: { model: '', plate: '', mileage: '' },
+      items: [{ name: '', labor: '', parts: '' }],
+      mechanic: '',
+      due: shiftISO(2),
+      status: 'intake',
+      comment: ''
+    };
+  }
+
+  function addItemRow(item) {
+    item = item || {};
+    var row = document.createElement('div');
+    row.className = 'item-row';
+    row.innerHTML =
+      '<label class="flabel item-name">Работа / запчасть' +
+        '<input class="field" type="text" data-item="name" placeholder="Например, замена масла" value="' + esc(item.name || '') + '">' +
+      '</label>' +
+      '<label class="flabel">Работы, ₽' +
+        '<input class="field num" type="number" min="0" step="50" inputmode="numeric" data-item="labor" placeholder="0" value="' + (item.labor === 0 ? 0 : esc(item.labor || '')) + '">' +
+      '</label>' +
+      '<label class="flabel">Запчасти, ₽' +
+        '<input class="field num" type="number" min="0" step="50" inputmode="numeric" data-item="parts" placeholder="0" value="' + (item.parts === 0 ? 0 : esc(item.parts || '')) + '">' +
+      '</label>' +
+      '<button type="button" class="item-del" data-del-item aria-label="Удалить строку">×</button>';
+    $('itemsList').appendChild(row);
+  }
+
+  function clearInvalid() {
+    document.querySelectorAll('.field[aria-invalid="true"]').forEach(function (field) {
+      field.removeAttribute('aria-invalid');
+    });
+  }
+
+  function invalidate(id, message) {
+    var field = $(id);
+    if (field) field.setAttribute('aria-invalid', 'true');
+    toast(message, 'error');
+    if (field) {
+      field.focus();
+      if (field.scrollIntoView) field.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  }
+
+  function openModal(id) {
+    editingId = id || null;
+    var order = id ? state.orders.find(function (item) { return item.id === id; }) : blankOrder();
+    if (!order) return;
+
+    currentNumber = order.number;
+    $('modalNumber').textContent = order.number;
+    $('modalTitle').textContent = id ? 'Заказ-наряд ' + order.number : 'Новый заказ-наряд';
+    $('modalSub').textContent = id
+      ? (order.car.model || 'Автомобиль') + ' · ' + (order.car.plate || 'без номера')
+      : 'Заполните данные клиента, авто и работ';
+    $('modalLateBadge').classList.toggle('hidden', !isLate(order));
+
+    $('fClient').value = order.client.name;
+    $('fPhone').value = order.client.phone;
+    $('fCar').value = order.car.model;
+    $('fPlate').value = order.car.plate;
+    $('fMileage').value = order.car.mileage || '';
+    $('fMechanic').value = order.mechanic;
+    $('fDue').value = order.due;
+    $('fStatus').value = order.status;
+    $('fComment').value = order.comment;
+    $('modalDelete').classList.toggle('hidden', !id);
+
+    var list = $('itemsList');
+    list.innerHTML = '';
+    var items = order.items && order.items.length ? order.items : [{ name: '', labor: '', parts: '' }];
+    items.forEach(addItemRow);
+
+    clearInvalid();
+    updateTotals();
+
+    $('modal').classList.add('is-open');
+    document.body.classList.add('modal-open');
+
+    setTimeout(function () {
+      $('fClient').focus();
+      $('fClient').select();
+    }, 70);
+  }
+
+  function closeModal() {
+    $('modal').classList.remove('is-open');
+    document.body.classList.remove('modal-open');
+    editingId = null;
+  }
+
+  function updateTotals() {
+    var labor = 0, parts = 0;
+    $('itemsList').querySelectorAll('.item-row').forEach(function (row) {
+      labor += num(row.querySelector('[data-item="labor"]').value);
+      parts += num(row.querySelector('[data-item="parts"]').value);
+    });
+    $('modalTotal').textContent = money(labor + parts);
+    $('modalBreakdown').textContent = 'Работы ' + money(labor) + ' · Запчасти ' + money(parts);
+  }
+
+  function readItems() {
+    var rows = Array.prototype.slice.call($('itemsList').querySelectorAll('.item-row'));
+    var parsed = rows.map(function (row) {
+      return {
+        name: row.querySelector('[data-item="name"]').value.trim(),
+        labor: num(row.querySelector('[data-item="labor"]').value),
+        parts: num(row.querySelector('[data-item="parts"]').value),
+        row: row
+      };
+    }).filter(function (item) { return item.name || item.labor || item.parts; });
+
+    var nameless = parsed.find(function (item) { return !item.name; });
+    if (nameless) {
+      var input = nameless.row.querySelector('[data-item="name"]');
+      input.setAttribute('aria-invalid', 'true');
+      input.focus();
+      toast('Укажите название работы или запчасти', 'error');
+      return null;
+    }
+    if (!parsed.length) {
+      toast('Добавьте хотя бы одну работу или запчасть', 'error');
+      return null;
+    }
+    return parsed.map(function (item) {
+      return { name: item.name, labor: item.labor, parts: item.parts };
+    });
+  }
+
+  function submitForm(event) {
+    event.preventDefault();
+    clearInvalid();
+
+    var name = $('fClient').value.trim();
+    var model = $('fCar').value.trim();
+    var plate = $('fPlate').value.trim().toUpperCase();
+    var mechanic = $('fMechanic').value.trim();
+    var due = $('fDue').value;
+
+    if (!name) return invalidate('fClient', 'Укажите ФИО клиента');
+    if (!model) return invalidate('fCar', 'Укажите марку и модель автомобиля');
+    if (!plate) return invalidate('fPlate', 'Укажите госномер автомобиля');
+    if (!mechanic) return invalidate('fMechanic', 'Назначьте механика');
+    if (!due) return invalidate('fDue', 'Укажите плановую дату выдачи');
+
+    var items = readItems();
+    if (!items) return;
+
+    var payload = {
+      number: currentNumber,
+      client: { name: name, phone: $('fPhone').value.trim() },
+      car: { model: model, plate: plate, mileage: num($('fMileage').value) },
+      items: items,
+      mechanic: mechanic,
+      due: due,
+      status: $('fStatus').value,
+      comment: $('fComment').value.trim()
+    };
+
+    var message;
+    if (editingId) {
+      var order = state.orders.find(function (item) { return item.id === editingId; });
+      if (!order) return;
+      Object.keys(payload).forEach(function (key) { order[key] = payload[key]; });
+      message = order.number + ' обновлён';
+    } else {
+      payload.id = uid();
+      payload.createdAt = new Date().toISOString();
+      state.orders.push(payload);
+      message = payload.number + ' создан';
+    }
+
+    persist();
+    closeModal();
+    render();
+    toast(message);
+  }
+
+  function deleteOrder() {
+    if (!editingId) return;
+    var order = state.orders.find(function (item) { return item.id === editingId; });
+    if (!order) return;
+    if (!window.confirm('Удалить заказ-наряд ' + order.number + '? Это действие необратимо.')) return;
+
+    state.orders = state.orders.filter(function (item) { return item.id !== editingId; });
+    persist();
+    closeModal();
+    render();
+    toast(order.number + ' удалён');
+  }
+
+  /* ---------- CSV ---------- */
+  function csvCell(value) {
+    var text = String(value == null ? '' : value);
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+
+  function exportCSV() {
+    if (!state.orders.length) {
+      toast('Реестр пуст — экспортировать нечего', 'error');
+      return;
+    }
+
+    var header = [
+      '№ заказ-наряда', 'Статус', 'Клиент', 'Телефон', 'Автомобиль', 'Госномер', 'Пробег, км',
+      'Работы и запчасти', 'Механик', 'Плановая дата выдачи', 'Работы, ₽', 'Запчасти, ₽', 'Итого, ₽', 'Комментарий мастера'
+    ];
+
+    var rows = state.orders.slice().sort(function (a, b) {
+      return (parseInt(a.number.replace(/\D/g, ''), 10) || 0) - (parseInt(b.number.replace(/\D/g, ''), 10) || 0);
+    }).map(function (order) {
+      return [
+        csvCell(order.number),
+        csvCell(STATUSES[order.status].label),
+        csvCell(order.client.name),
+        csvCell(order.client.phone),
+        csvCell(order.car.model),
+        csvCell(order.car.plate),
+        order.car.mileage || 0,
+        csvCell(worksSummary(order)),
+        csvCell(order.mechanic),
+        csvCell(fmtDateFull(order.due)),
+        laborOf(order),
+        partsOf(order),
+        totalOf(order),
+        csvCell(order.comment)
+      ];
+    });
+
+    var content = '\uFEFF' + [header.map(csvCell).join(';')].concat(rows.map(function (row) { return row.join(';'); })).join('\r\n');
+    var blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = 'autoflow-zakaz-naryady-' + todayISO() + '.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    toast('Экспортировано заказов: ' + state.orders.length);
+  }
+
+  /* ---------- Сброс демо ---------- */
+  function resetDemo(silentConfirm) {
+    if (!silentConfirm && !window.confirm('Заменить текущие данные шестью демонстрационными заказами? Все изменения будут потеряны.')) return;
+    state.orders = demoOrders();
+    state.query = '';
+    state.overdueOnly = false;
+    state.mechanic = 'all';
+    state.sort = { key: 'due', dir: 'asc' };
+    $('search').value = '';
+    persist();
+    render();
+    toast('Демо-данные восстановлены');
+  }
+
+  /* ---------- Уведомления ---------- */
+  var toastTimer = null;
+  function toast(message, type) {
+    var el = $('toast');
+    el.className = 'toast' + (type === 'error' ? ' toast-error' : '');
+    el.innerHTML = (type === 'error' ? ICON.alert : ICON.check) + '<span>' + esc(message) + '</span>';
+    void el.offsetWidth;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2800);
+  }
+
+  /* ---------- События ---------- */
+  function bindEvents() {
+    $('btnNew').addEventListener('click', function () { openModal(null); });
+    $('btnExport').addEventListener('click', exportCSV);
+    $('btnReset').addEventListener('click', function () { resetDemo(false); });
+
+    $('viewBoard').addEventListener('click', function () {
+      state.view = 'board';
+      persist();
+      render();
+    });
+    $('viewTable').addEventListener('click', function () {
+      state.view = 'table';
+      persist();
+      render();
+    });
+
+    $('search').addEventListener('input', function (event) {
+      state.query = event.target.value;
+      render();
+    });
+    $('searchClear').addEventListener('click', function () {
+      state.query = '';
+      $('search').value = '';
+      $('search').focus();
+      render();
+    });
+
+    $('filterAll').addEventListener('click', function () {
+      state.overdueOnly = false;
+      render();
+    });
+    $('filterLate').addEventListener('click', function () {
+      state.overdueOnly = !state.overdueOnly;
+      render();
+    });
+    $('mechanicFilter').addEventListener('change', function (event) {
+      state.mechanic = event.target.value;
+      render();
+    });
+
+    $('btnClearFilters').addEventListener('click', function () {
+      if (!state.orders.length) {
+        resetDemo(true);
+        return;
+      }
+      state.query = '';
+      state.overdueOnly = false;
+      state.mechanic = 'all';
+      $('search').value = '';
+      render();
+    });
+
+    // Канбан
+    var board = $('board');
+    board.addEventListener('click', function (event) {
+      var next = event.target.closest('[data-next]');
+      if (next) {
+        event.stopPropagation();
+        advance(next.dataset.next);
+        return;
+      }
+      var card = event.target.closest('.ocard');
+      if (card) openModal(card.dataset.id);
+    });
+
+    board.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      var card = event.target.closest('.ocard');
+      if (!card) return;
+      event.preventDefault();
+      openModal(card.dataset.id);
+    });
+
+    // Drag & drop между колонками
+    board.addEventListener('dragstart', function (event) {
+      var card = event.target.closest('.ocard');
+      if (!card) return;
+      event.dataTransfer.setData('text/plain', card.dataset.id);
+      event.dataTransfer.effectAllowed = 'move';
+      card.classList.add('dragging');
+    });
+    board.addEventListener('dragend', function (event) {
+      var card = event.target.closest('.ocard');
+      if (card) card.classList.remove('dragging');
+      document.querySelectorAll('.col.is-over').forEach(function (col) { col.classList.remove('is-over'); });
+    });
+    board.addEventListener('dragover', function (event) {
+      var col = event.target.closest('.col');
+      if (!col) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      document.querySelectorAll('.col.is-over').forEach(function (item) {
+        if (item !== col) item.classList.remove('is-over');
+      });
+      col.classList.add('is-over');
+    });
+    board.addEventListener('dragleave', function (event) {
+      var col = event.target.closest('.col');
+      if (!col) return;
+      if (col.contains(event.relatedTarget)) return;
+      col.classList.remove('is-over');
+    });
+    board.addEventListener('drop', function (event) {
+      var col = event.target.closest('.col');
+      if (!col) return;
+      event.preventDefault();
+      col.classList.remove('is-over');
+      var id = event.dataTransfer.getData('text/plain');
+      if (id) changeStatus(id, col.dataset.status);
+    });
+
+    // Таблица
+    var tbody = $('tableBody');
+    tbody.addEventListener('click', function (event) {
+      if (event.target.closest('select,button,a')) return;
+      var row = event.target.closest('tr[data-id]');
+      if (row) openModal(row.dataset.id);
+    });
+    tbody.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      if (event.target.closest('select,button,a')) return;
+      var row = event.target.closest('tr[data-id]');
+      if (!row) return;
+      event.preventDefault();
+      openModal(row.dataset.id);
+    });
+    tbody.addEventListener('change', function (event) {
+      var select = event.target.closest('.status-select');
+      if (!select) return;
+      changeStatus(select.dataset.id, select.value);
+    });
+
+    document.querySelectorAll('[data-sort]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var key = button.dataset.sort;
+        if (state.sort.key === key) {
+          state.sort.dir = state.sort.dir === 'asc' ? 'desc' : 'asc';
+        } else {
+          state.sort.key = key;
+          state.sort.dir = key === 'total' ? 'desc' : 'asc';
+        }
+        render();
+      });
+    });
+
+    // Модальное окно
+    $('modal').addEventListener('click', function (event) {
+      if (event.target.closest('[data-close]')) closeModal();
+    });
+    $('orderForm').addEventListener('submit', submitForm);
+    $('modalDelete').addEventListener('click', deleteOrder);
+    $('btnAddItem').addEventListener('click', function () {
+      addItemRow();
+      updateTotals();
+      var rows = $('itemsList').querySelectorAll('.item-row');
+      var last = rows[rows.length - 1];
+      if (last) last.querySelector('[data-item="name"]').focus();
+    });
+    $('itemsList').addEventListener('input', updateTotals);
+    $('itemsList').addEventListener('click', function (event) {
+      var button = event.target.closest('[data-del-item]');
+      if (!button) return;
+      var rows = $('itemsList').querySelectorAll('.item-row');
+      if (rows.length <= 1) {
+        rows[0].querySelectorAll('input').forEach(function (input) { input.value = ''; });
+      } else {
+        button.closest('.item-row').remove();
+      }
+      updateTotals();
+    });
+
+    $('fPlate').addEventListener('input', function (event) {
+      var start = event.target.selectionStart;
+      event.target.value = event.target.value.toUpperCase();
+      try { event.target.setSelectionRange(start, start); } catch (err) {}
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && $('modal').classList.contains('is-open')) {
+        closeModal();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        $('search').focus();
+        $('search').select();
+      }
+      if (event.key === 'Tab' && $('modal').classList.contains('is-open')) {
+        var focusable = Array.prototype.slice.call($('modal').querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+          .filter(function (el) { return !el.disabled && el.offsetParent !== null; });
+        if (!focusable.length) return;
+        var first = focusable[0];
+        var last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    });
+
+    window.addEventListener('storage', function (event) {
+      if (event.key !== STORAGE_KEY || !event.newValue) return;
+      try {
+        var data = JSON.parse(event.newValue);
+        if (Array.isArray(data.orders)) {
+          state.orders = data.orders.map(normalizeOrder);
+          render();
+        }
+      } catch (err) {}
+    });
+  }
+
+  /* ---------- Инициализация ---------- */
+  function init() {
+    var now = new Date();
+    var label = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('todayLabel').textContent = label.charAt(0).toUpperCase() + label.slice(1);
+
+    bindEvents();
+
+    if (loaded.seeded) {
+      persist();
+    } else {
+      markSaved(true);
+    }
+
+    render();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
